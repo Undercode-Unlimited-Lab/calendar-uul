@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { IndonesianHoliday } from "@/data/holidays-id";
+import type { CalendarHoliday } from "@/lib/calendar-api";
 import { MONTH_NAMES } from "@/lib/calendar";
 import { MonthCard } from "./MonthCard";
 
@@ -18,7 +18,7 @@ interface MonthPopupDialogProps {
   open: boolean;
   year: number;
   monthIndex: number | null;
-  holidayMap: Map<string, IndonesianHoliday>;
+  holidayMap: Map<string, CalendarHoliday>;
   todayIso: string;
   isPinned: boolean;
   popoutError: string | null;
@@ -45,12 +45,12 @@ export function MonthPopupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md border-white/15 bg-[#080c14]/95 p-5 text-slate-100 backdrop-blur-md sm:max-w-md">
+      <DialogContent className="max-w-md border-border bg-popover/95 p-5 text-popover-foreground backdrop-blur-md sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-white">
+          <DialogTitle className="text-lg font-semibold text-foreground">
             {monthName} {year}
           </DialogTitle>
-          <DialogDescription className="text-xs text-slate-400">
+          <DialogDescription className="text-xs text-muted-foreground">
             Pin Always-on-Top agar kalender tetap melayang saat pindah tab atau aplikasi lain.
           </DialogDescription>
         </DialogHeader>
@@ -72,7 +72,7 @@ export function MonthPopupDialog({
         {popoutError && (
           <p
             role="alert"
-            className="rounded-lg border border-red-500/30 bg-red-950/40 px-3 py-2 text-xs text-red-200"
+            className="rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-xs text-foreground"
           >
             {popoutError}
           </p>
@@ -83,7 +83,7 @@ export function MonthPopupDialog({
             type="button"
             variant={isPinned ? "secondary" : "outline"}
             onClick={() => onTogglePin(monthIndex)}
-            className="min-h-11 gap-2 border-white/15 bg-white/5 text-slate-100 hover:bg-white/10 sm:min-h-9"
+            className="min-h-11 gap-2 sm:min-h-9"
           >
             {isPinned ? (
               <>

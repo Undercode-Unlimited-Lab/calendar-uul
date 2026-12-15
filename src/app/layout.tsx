@@ -6,8 +6,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "uc-c | UnderCode Calendar",
   description:
-    "Kalender Indonesia dengan latar hitam kotak-kotak catur, tanggal merah resmi, urutan Senin-Minggu, serta popup dan pin ke window.",
+    "Kalender Indonesia dengan tema Light, Dark, dan Vice, tanggal merah dinamis, multi-layout, serta popup dan pin ke window.",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("uc-c:theme");if(t!=="light"&&t!=="dark"&&t!=="vice"){t="dark";}document.documentElement.dataset.theme=t;document.documentElement.classList.toggle("dark",t!=="light");}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -15,7 +17,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className="dark h-full antialiased">
+    <html lang="id" data-theme="dark" className="dark h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="bg-uc-checkerboard min-h-full flex flex-col">
         <MotionConfig reducedMotion="user">
           <TooltipProvider delay={200}>{children}</TooltipProvider>

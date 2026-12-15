@@ -1,5 +1,69 @@
-import { getHolidaysForMonth, type IndonesianHoliday } from "@/data/holidays-id";
+import type { CalendarHoliday } from "@/lib/calendar-api";
 import { buildMonthGrid, MONTH_NAMES, WEEKDAY_LABELS } from "@/lib/calendar";
+
+export interface PipCanvasPalette {
+  background: string;
+  checker: string;
+  card: string;
+  surfaceSubtle: string;
+  foreground: string;
+  mutedForeground: string;
+  outsideDay: string;
+  border: string;
+  ring: string;
+  todayBg: string;
+  nationalBg: string;
+  nationalFg: string;
+  cutiBg: string;
+  cutiFg: string;
+  sundayFg: string;
+  saturdayFg: string;
+}
+
+const DEFAULT_PALETTE: PipCanvasPalette = {
+  background: "#05070b",
+  checker: "#080c14",
+  card: "#0a0e16",
+  surfaceSubtle: "#070a10",
+  foreground: "#f8fafc",
+  mutedForeground: "#94a3b8",
+  outsideDay: "#7889a3",
+  border: "rgba(255, 255, 255, 0.1)",
+  ring: "#60a5fa",
+  todayBg: "rgba(23, 37, 84, 0.65)",
+  nationalBg: "#dc2626",
+  nationalFg: "#ffffff",
+  cutiBg: "#fca5a5",
+  cutiFg: "#1f0909",
+  sundayFg: "#ef4444",
+  saturdayFg: "#94a3b8",
+};
+
+export function readPipPaletteFromDocument(): PipCanvasPalette {
+  if (typeof window === "undefined") return DEFAULT_PALETTE;
+  const styles = getComputedStyle(document.documentElement);
+  const pick = (name: string, fallback: string) =>
+    styles.getPropertyValue(name).trim() || fallback;
+
+  return {
+    background: pick("--background", DEFAULT_PALETTE.background),
+    checker: pick("--checker-a", DEFAULT_PALETTE.checker),
+    card: pick("--card", DEFAULT_PALETTE.card),
+    surfaceSubtle: pick("--surface-subtle", DEFAULT_PALETTE.surfaceSubtle),
+    foreground: pick("--foreground", DEFAULT_PALETTE.foreground),
+    mutedForeground: pick("--muted-foreground", DEFAULT_PALETTE.mutedForeground),
+    outsideDay: pick("--outside-day", DEFAULT_PALETTE.outsideDay),
+    border: pick("--border", DEFAULT_PALETTE.border),
+    ring: pick("--ring", DEFAULT_PALETTE.ring),
+    todayBg: pick("--today-bg", DEFAULT_PALETTE.todayBg),
+    nationalBg: pick("--holiday-national-bg", DEFAULT_PALETTE.nationalBg),
+    nationalFg: pick("--holiday-national-fg", DEFAULT_PALETTE.nationalFg),
+    cutiBg: pick("--holiday-joint-bg", DEFAULT_PALETTE.cutiBg),
+    cutiFg: pick("--holiday-joint-fg", DEFAULT_PALETTE.cutiFg),
+    sundayFg: pick("--sunday-fg", DEFAULT_PALETTE.sundayFg),
+    saturdayFg: pick("--saturday-fg", DEFAULT_PALETTE.saturdayFg),
+  };
+}
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -35,15 +99,15 @@ function wrapText(
 }
 
 /**
- * Renders a crisp 2x HiDPI month card onto an offscreen canvas for Video Picture-in-Picture fallback
- * (used when Document Picture-in-Picture is unavailable, e.g. Opera GX or non-localhost origins).
+ * Renders a crisp 2x HiDPI month card onto an offscreen canvas for Video Picture-in-Picture fallback.
  */
 export function renderMonthCardToCanvas(
   canvas: HTMLCanvasElement,
   year: number,
   monthIndex: number,
-  holidayMap: Map<string, IndonesianHoliday>,
-  todayIso: string
+  holidayMap: Map<string, CalendarHoliday>,
+  todayIso: string,
+  palette: PipCanvasPalette = DEFAULT_PALETTE
 ) {
   const W = 720;
   const H = 920;
@@ -53,86 +117,72 @@ export function renderMonthCardToCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  // 1. Dark obsidian checkerboard background
-  ctx.fillStyle = "#05070b";
+  ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, W, H);
   const tile = 48;
-  ctx.fillStyle = "#080c14";
-  for (let row = 0; row * tile < H; row++) {
-    for (let col = 0; col * tile < W; col++) {
-      if ((row + col) % 2 === 0) {
-        ctx.fillRect(col * tile, row * tile, tile, tile);
+  ctx.fillStyle = palette.checker;
+  for (let y = 0; y < H; y += tile) {
+    for (let x = 0; x < W; x += tile) {
+      if (((x / tile) + (y / tile)) % 2 === 0) {
+        ctx.fillRect(x, y, tile, tile);
       }
     }
   }
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= W; x += tile) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, H);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= H; y += tile) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(W, y);
-    ctx.stroke();
-  }
 
-  // 2. Main card shell
   const pad = 28;
   const cardW = W - pad * 2;
   const cardH = H - pad * 2;
   drawRoundedRect(ctx, pad, pad, cardW, cardH, 24);
-  ctx.fillStyle = "rgba(10, 14, 22, 0.96)";
+  ctx.fillStyle = palette.card;
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.strokeStyle = palette.border;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // 3. Header: Month Name + Year + Index
   const monthName = MONTH_NAMES[monthIndex] ?? "";
-  const monthNum = String(monthIndex + 1).padStart(2, "0");
+  const monthNumber = String(monthIndex + 1).padStart(2, "0");
 
-  ctx.textBaseline = "middle";
+  ctx.fillStyle = palette.foreground;
   ctx.font = '700 34px "Segoe UI", system-ui, sans-serif';
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillText(monthName, pad + 28, pad + 50);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText(monthName, pad + 28, pad + 44);
 
   const nameWidth = ctx.measureText(monthName).width;
+  ctx.fillStyle = palette.mutedForeground;
   ctx.font = '500 22px ui-monospace, Consolas, monospace';
-  ctx.fillStyle = "#94a3b8";
-  ctx.fillText(String(year), pad + 42 + nameWidth, pad + 52);
+  ctx.fillText(String(year), pad + 42 + nameWidth, pad + 46);
 
   ctx.textAlign = "right";
-  ctx.fillText(monthNum, W - pad - 28, pad + 52);
-  ctx.textAlign = "left";
+  ctx.fillText(monthNumber, pad + cardW - 28, pad + 44);
 
-  // 4. Inner calendar box
   const gridX = pad + 24;
-  const gridY = pad + 92;
+  const gridY = pad + 84;
   const gridW = cardW - 48;
-  const gridH = 446;
+  const gridH = 440;
   drawRoundedRect(ctx, gridX, gridY, gridW, gridH, 16);
-  ctx.fillStyle = "#070a10";
+  ctx.fillStyle = palette.surfaceSubtle;
   ctx.fill();
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+  ctx.strokeStyle = palette.border;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   const colW = (gridW - 24) / 7;
   const startX = gridX + 12;
-
-  // Weekday headers (Sen..Min, Sab & Min on right)
+  const headerY = gridY + 30;
   ctx.textAlign = "center";
   ctx.font = '600 20px "Segoe UI", system-ui, sans-serif';
+
   WEEKDAY_LABELS.forEach((label, idx) => {
-    ctx.fillStyle = idx === 6 ? "#ef4444" : idx === 5 ? "#94a3b8" : "#cbd5e1";
-    ctx.fillText(label, startX + colW * idx + colW / 2, gridY + 34);
+    ctx.fillStyle =
+      idx === 6
+        ? palette.sundayFg
+        : idx === 5
+          ? palette.saturdayFg
+          : palette.foreground;
+    ctx.fillText(label, startX + colW * idx + colW / 2, headerY);
   });
 
-  // 42 cells
   const cells = buildMonthGrid(year, monthIndex, holidayMap);
   const rowStartY = gridY + 84;
   const rowStep = 60;
@@ -145,27 +195,27 @@ export function renderMonthCardToCanvas(
     const holiday = cell.inMonth ? cell.holiday : null;
     const isToday = cell.isoDate === todayIso;
 
-    if (holiday?.category === "national") {
+    if (holiday?.type === "national") {
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-      ctx.fillStyle = "#dc2626";
+      ctx.fillStyle = palette.nationalBg;
       ctx.fill();
-    } else if (holiday?.category === "joint_leave") {
+    } else if (holiday?.type === "cuti") {
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-      ctx.fillStyle = "#fca5a5";
+      ctx.fillStyle = palette.cutiBg;
       ctx.fill();
     } else if (isToday) {
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(23, 37, 84, 0.65)";
+      ctx.fillStyle = palette.todayBg;
       ctx.fill();
     }
 
     if (isToday) {
       ctx.beginPath();
       ctx.arc(cx, cy, holiday ? 25 : 22, 0, Math.PI * 2);
-      ctx.strokeStyle = "#60a5fa";
+      ctx.strokeStyle = palette.ring;
       ctx.lineWidth = 3;
       ctx.stroke();
     }
@@ -175,31 +225,33 @@ export function renderMonthCardToCanvas(
         ? '700 22px ui-monospace, Consolas, monospace'
         : '500 22px ui-monospace, Consolas, monospace';
 
-    if (holiday?.category === "national") {
-      ctx.fillStyle = "#ffffff";
-    } else if (holiday?.category === "joint_leave") {
-      ctx.fillStyle = "#1f0909";
+    if (holiday?.type === "national") {
+      ctx.fillStyle = palette.nationalFg;
+    } else if (holiday?.type === "cuti") {
+      ctx.fillStyle = palette.cutiFg;
     } else if (!cell.inMonth) {
-      ctx.fillStyle = "#7889a3";
+      ctx.fillStyle = palette.outsideDay;
     } else if (cell.isSunday) {
-      ctx.fillStyle = "#ef4444";
+      ctx.fillStyle = palette.sundayFg;
     } else if (cell.isSaturday) {
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = palette.saturdayFg;
     } else {
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = palette.foreground;
     }
 
     ctx.fillText(String(cell.day), cx, cy + 1);
   });
 
-  // 5. Holiday Legend below grid
   ctx.textAlign = "left";
-  const holidays = getHolidaysForMonth(year, monthIndex);
+  const prefix = `${year}-${monthNumber}-`;
+  const holidays = Array.from(holidayMap.values())
+    .filter((h) => h.date.startsWith(prefix))
+    .sort((a, b) => a.date.localeCompare(b.date));
   let legendY = gridY + gridH + 34;
 
   if (holidays.length === 0) {
     ctx.font = '400 21px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = palette.mutedForeground;
     ctx.fillText("Tidak ada hari libur nasional pada bulan ini.", gridX + 4, legendY);
     return;
   }
@@ -207,20 +259,21 @@ export function renderMonthCardToCanvas(
   for (const h of holidays) {
     if (legendY > H - pad - 24) break;
     const dayNum = String(Number(h.date.slice(8, 10)));
-    const isNational = h.category === "national";
+    const isNational = h.type === "national";
 
     ctx.font = '700 21px ui-monospace, Consolas, monospace';
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = palette.foreground;
     ctx.textAlign = "right";
     ctx.fillText(dayNum, gridX + 34, legendY);
 
-    ctx.fillStyle = isNational ? "#dc2626" : "#fca5a5";
+    ctx.fillStyle = isNational ? palette.nationalBg : palette.cutiBg;
     ctx.fillRect(gridX + 48, legendY - 10, 4, 20);
 
     ctx.textAlign = "left";
     ctx.font = '400 21px "Segoe UI", system-ui, sans-serif';
-    ctx.fillStyle = "#cbd5e1";
-    const lines = wrapText(ctx, h.name, gridW - 68);
+    ctx.fillStyle = palette.mutedForeground;
+    const label = isNational ? h.name : `${h.name} (Cuti)`;
+    const lines = wrapText(ctx, label, gridW - 68);
     for (const line of lines.slice(0, 2)) {
       if (legendY > H - pad - 20) break;
       ctx.fillText(line, gridX + 64, legendY);

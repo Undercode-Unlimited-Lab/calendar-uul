@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import { GripHorizontal, PictureInPicture2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { getHolidayMapForYear } from "@/data/holidays-id";
-import { MONTH_NAMES, type IndonesiaZoneId } from "@/lib/calendar";
-import { renderMonthCardToCanvas } from "@/lib/pip-canvas";
+import { getHolidaysForYearFallback } from "@/data/holidays-id";
+import { buildHolidayMap, type CalendarHoliday } from "@/lib/calendar-api";
+import { MONTH_NAMES } from "@/lib/calendar";
+import { readPipPaletteFromDocument, renderMonthCardToCanvas } from "@/lib/pip-canvas";
 import { MonthCard } from "./MonthCard";
 
 export interface PinnedMonthItem {
@@ -17,13 +18,22 @@ export interface PinnedMonthItem {
 
 interface PinnedMonthWindowProps {
   pinnedMonths: PinnedMonthItem[];
+  holidayMapByYear?: Record<number, Map<string, CalendarHoliday>>;
   todayIso: string;
   onUnpin: (year: number, monthIndex: number) => void;
   onPopout: (year: number, monthIndex: number) => void;
 }
 
+function getFallbackMap(
+  year: number,
+  holidayMapByYear?: Record<number, Map<string, CalendarHoliday>>
+) {
+  return holidayMapByYear?.[year] ?? buildHolidayMap(getHolidaysForYearFallback(year));
+}
+
 export function PinnedMonthWindow({
   pinnedMonths,
+  holidayMapByYear,
   todayIso,
   onUnpin,
   onPopout,
@@ -43,7 +53,7 @@ export function PinnedMonthWindow({
           {pinnedMonths.map((item) => {
             const key = `${item.year}-${item.monthIndex}`;
             const monthLabel = `${MONTH_NAMES[item.monthIndex]} ${item.year}`;
-            const holidayMap = getHolidayMapForYear(item.year);
+            const holidayMap = getFallbackMap(item.year, holidayMapByYear);
 
             return (
               <motion.section
@@ -55,13 +65,13 @@ export function PinnedMonthWindow({
                 initial={{ opacity: 0, y: 16, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 12, scale: 0.95 }}
-                whileDrag={{ boxShadow: "0 0 0 2px #60a5fa, 0 20px 40px rgba(0,0,0,0.7)" }}
+                whileDrag={{ boxShadow: "0 0 0 2px var(--ring), 0 20px 40px rgba(0,0,0,0.45)" }}
                 transition={{ type: "spring", stiffness: 360, damping: 28 }}
-                className="pointer-events-auto w-80 rounded-xl border border-white/15 bg-[#080c14]/95 shadow-2xl shadow-black/80"
+                className="pointer-events-auto w-80 rounded-xl border border-border bg-popover/95 shadow-2xl"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                    <GripHorizontal aria-hidden="true" className="size-3.5 text-slate-400" />
+                <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-popover-foreground">
+                    <GripHorizontal aria-hidden="true" className="size-3.5 text-muted-foreground" />
                     <span>Pin: {monthLabel}</span>
                   </div>
                   <div className="flex items-center gap-1">
@@ -70,7 +80,7 @@ export function PinnedMonthWindow({
                       onClick={() => onPopout(item.year, item.monthIndex)}
                       aria-label={`Floating PiP ${monthLabel}`}
                       title="Buka floating always-on-top (lintas tab & aplikasi)"
-                      className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#60a5fa]"
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <PictureInPicture2 aria-hidden="true" className="size-3.5" />
                     </button>
@@ -79,7 +89,7 @@ export function PinnedMonthWindow({
                       onClick={() => onUnpin(item.year, item.monthIndex)}
                       aria-label={`Tutup pin ${monthLabel}`}
                       title="Lepas pin"
-                      className="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#60a5fa]"
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <X aria-hidden="true" className="size-3.5" />
                     </button>
@@ -103,10 +113,10 @@ export function PinnedMonthWindow({
       {/* Mobile: compact docked bottom tray so calendar remains unobstructed */}
       <aside
         aria-label="Bulan tersemat"
-        className="fixed inset-x-0 bottom-0 z-40 max-h-[46dvh] overflow-y-auto border-t border-white/15 bg-[#070a10]/95 p-3 backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 max-h-[46dvh] overflow-y-auto border-t border-border bg-popover/95 p-3 backdrop-blur-md sm:hidden"
       >
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold text-slate-200">
+          <span className="text-xs font-semibold text-foreground">
             Bulan Tersemat ({pinnedMonths.length})
           </span>
         </div>
@@ -114,17 +124,17 @@ export function PinnedMonthWindow({
           {pinnedMonths.map((item) => {
             const key = `${item.year}-${item.monthIndex}`;
             const monthLabel = `${MONTH_NAMES[item.monthIndex]} ${item.year}`;
-            const holidayMap = getHolidayMapForYear(item.year);
+            const holidayMap = getFallbackMap(item.year, holidayMapByYear);
 
             return (
-              <div key={key} className="rounded-xl border border-white/10 bg-[#0a0e16] p-2">
+              <div key={key} className="rounded-xl border border-border bg-card p-2">
                 <div className="mb-1.5 flex items-center justify-between px-1">
-                  <span className="text-xs font-medium text-slate-300">{monthLabel}</span>
+                  <span className="text-xs font-medium text-card-foreground">{monthLabel}</span>
                   <button
                     type="button"
                     onClick={() => onUnpin(item.year, item.monthIndex)}
                     aria-label={`Lepas pin ${monthLabel}`}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
                     <X aria-hidden="true" className="size-4" />
                   </button>
@@ -152,7 +162,11 @@ interface DocumentPiPState {
   monthIndex: number;
 }
 
-export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
+export function usePopoutMonth(
+  todayIso: string,
+  theme: "dark" | "light" | "vice",
+  holidayMapByYear?: Record<number, Map<string, CalendarHoliday>>
+) {
   const [pipState, setPipState] = useState<DocumentPiPState | null>(null);
   const [popoutError, setPopoutError] = useState<string | null>(null);
   const pipRef = useRef<Window | null>(null);
@@ -188,8 +202,13 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
     stopVideoStream();
   }, [stopVideoStream]);
 
-  // Redraw active video PiP canvas whenever todayIso updates (e.g. timezone switch)
+  // Redraw active video PiP canvas and sync Document PiP theme whenever todayIso or theme updates
   useEffect(() => {
+    if (pipRef.current && !pipRef.current.closed) {
+      pipRef.current.document.documentElement.dataset.theme = theme;
+      pipRef.current.document.documentElement.className = theme === "light" ? "" : "dark";
+    }
+
     const target = activeVideoTargetRef.current;
     const canvas = canvasRef.current;
     if (!target || !canvas || !document.pictureInPictureElement) return;
@@ -197,10 +216,11 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
       canvas,
       target.year,
       target.monthIndex,
-      getHolidayMapForYear(target.year),
-      todayIso
+      getFallbackMap(target.year, holidayMapByYear),
+      todayIso,
+      readPipPaletteFromDocument()
     );
-  }, [todayIso]);
+  }, [holidayMapByYear, theme, todayIso]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -232,7 +252,8 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
           pipRef.current = pipWindow;
 
           pipWindow.document.documentElement.lang = "id";
-          pipWindow.document.documentElement.className = "dark";
+          pipWindow.document.documentElement.dataset.theme = theme;
+          pipWindow.document.documentElement.className = theme === "light" ? "" : "dark";
           pipWindow.document.title = `${MONTH_NAMES[monthIndex]} ${year} | uc-c`;
 
           for (const sheet of Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))) {
@@ -240,7 +261,7 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
           }
 
           pipWindow.document.body.className =
-            "bg-uc-checkerboard min-h-full p-3 text-slate-100 antialiased";
+            "bg-uc-checkerboard min-h-full p-3 text-foreground antialiased";
           const mount = pipWindow.document.createElement("div");
           pipWindow.document.body.appendChild(mount);
 
@@ -272,8 +293,9 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
             canvas,
             year,
             monthIndex,
-            getHolidayMapForYear(year),
-            todayIso
+            getFallbackMap(year, holidayMapByYear),
+            todayIso,
+            readPipPaletteFromDocument()
           );
           const stream = canvas.captureStream(1);
           streamRef.current = stream;
@@ -289,7 +311,7 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
       }
 
       // 3. Final fallback: standalone popup window
-      const url = `/?popout=${year}-${String(monthIndex + 1).padStart(2, "0")}&tz=${zoneId}`;
+      const url = `/?popout=${year}-${String(monthIndex + 1).padStart(2, "0")}`;
       const popup = window.open(
         url,
         `ucc_popout_${year}_${monthIndex}`,
@@ -302,7 +324,7 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
         );
       }
     },
-    [stopVideoStream, todayIso, zoneId]
+    [holidayMapByYear, stopVideoStream, theme, todayIso]
   );
 
   const pipMediaNodes = (
@@ -324,7 +346,7 @@ export function usePopoutMonth(todayIso: string, zoneId: IndonesiaZoneId) {
           <MonthCard
             year={pipState.year}
             monthIndex={pipState.monthIndex}
-            holidayMap={getHolidayMapForYear(pipState.year)}
+            holidayMap={getFallbackMap(pipState.year, holidayMapByYear)}
             todayIso={todayIso}
             variant="popout"
           />
