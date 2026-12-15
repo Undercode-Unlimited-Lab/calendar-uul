@@ -81,3 +81,12 @@ export function getHolidaysForMonth(year: number, monthIndex: number): Indonesia
   const prefix = `${year}-${String(monthIndex + 1).padStart(2, "0")}-`;
   return (HOLIDAYS_BY_YEAR[year] ?? []).filter((h) => h.date.startsWith(prefix));
 }
+
+export function getHolidaysForYearFallback(year: number) {
+  return (HOLIDAYS_BY_YEAR[year] ?? []).map((h) => ({
+    date: h.date,
+    name: h.name,
+    type: (h.category === "joint_leave" ? "cuti" : "national") as "national" | "cuti",
+    description: h.name,
+  }));
+}

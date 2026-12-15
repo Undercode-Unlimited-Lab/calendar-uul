@@ -1,4 +1,4 @@
-import type { IndonesianHoliday } from "../data/holidays-id";
+import type { CalendarHoliday } from "./calendar-api";
 
 export const WEEKDAY_LABELS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
 
@@ -17,16 +17,7 @@ export const MONTH_NAMES = [
   "Desember",
 ] as const;
 
-export type IndonesiaZoneId = "WIB" | "WITA" | "WIT";
-
-export const INDONESIA_ZONES: Record<
-  IndonesiaZoneId,
-  { id: IndonesiaZoneId; timeZone: string; label: string }
-> = {
-  WIB: { id: "WIB", timeZone: "Asia/Jakarta", label: "WIB (Sumatera, Jawa, Kalbar, Kalteng)" },
-  WITA: { id: "WITA", timeZone: "Asia/Makassar", label: "WITA (Bali, NTB, NTT, Kalsel-Tim-Ut, Sulawesi)" },
-  WIT: { id: "WIT", timeZone: "Asia/Jayapura", label: "WIT (Maluku, Papua)" },
-};
+export type CalendarLayoutMode = "year" | "month";
 
 export interface CalendarCell {
   isoDate: string;
@@ -34,14 +25,42 @@ export interface CalendarCell {
   inMonth: boolean;
   isSaturday: boolean;
   isSunday: boolean;
-  holiday: IndonesianHoliday | null;
+  holiday: CalendarHoliday | null;
 }
 
-function formatUtcIso(d: Date): string {
+export function formatUtcIso(d: Date): string {
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+export function parseIsoToUtcDate(isoDate: string): Date {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+}
+
+export function addMonthsIso(isoDate: string, deltaMonths: number): string {
+  const d = parseIsoToUtcDate(isoDate);
+  const originalDay = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + deltaMonths);
+  const daysInTargetMonth = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  d.setUTCDate(Math.min(originalDay, daysInTargetMonth));
+  return formatUtcIso(d);
+}
+
+export function formatIndonesianDate(isoDate: string): string {
+  const d = parseIsoToUtcDate(isoDate);
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(d);
 }
 
 /**
@@ -50,7 +69,7 @@ function formatUtcIso(d: Date): string {
 export function buildMonthGrid(
   year: number,
   monthIndex: number,
-  holidayMap: Map<string, IndonesianHoliday>
+  holidayMap: Map<string, CalendarHoliday>
 ): CalendarCell[] {
   const firstDow = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
   const mondayOffset = (firstDow + 6) % 7;
@@ -73,10 +92,9 @@ export function buildMonthGrid(
   return cells;
 }
 
-export function getTodayIsoInZone(zoneId: IndonesiaZoneId, now: Date = new Date()): string {
-  const { timeZone } = INDONESIA_ZONES[zoneId];
+export function getTodayIso(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
+    timeZone: "Asia/Jakarta",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
