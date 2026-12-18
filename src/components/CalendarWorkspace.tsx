@@ -500,14 +500,24 @@ export function CalendarWorkspace({
           uc-c (UnderCode Calendar). Sumber data libur tahun {year}:{" "}
           <span className="font-mono">{activeData?.source ?? "memuat"}</span>.
         </span>
-        <a
-          href="https://github.com/Undercode-Unlimited-Lab"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          Undercode Unlimited Lab (GitHub)
-        </a>
+        <div className="flex flex-wrap items-center gap-4">
+          <a
+            href="https://kalenderku.id/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Inpired by https://kalenderku.id/
+          </a>
+          <a
+            href="https://github.com/Undercode-Unlimited-Lab"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            Undercode Unlimited Lab (GitHub)
+          </a>
+        </div>
       </footer>
 
       {/* Popup Detail Bulan (Lazy-loaded) */}
